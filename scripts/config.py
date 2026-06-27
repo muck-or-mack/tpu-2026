@@ -77,6 +77,7 @@ NUM_GENERATIONS = int(os.environ.get("NUM_GENERATIONS", "12"))  # G in the GRPO 
 NUM_ITERATIONS = int(os.environ.get("NUM_ITERATIONS", "1"))  # mu: PPO-style inner optimisation passes
 BETA = float(os.environ.get("BETA", "0.10"))  # KL penalty coefficient (anchors to reference model)
 EPSILON = float(os.environ.get("EPSILON", "0.2"))  # PPO-style clip range
+ADVANTAGE_ESTIMATOR = os.environ.get("ADVANTAGE_ESTIMATOR", "grpo")  # grpo | rloo | drgrpo
 
 # ====== Training ======
 TRAIN_MICRO_BATCH_SIZE = int(os.environ.get("TRAIN_MICRO_BATCH_SIZE", "1"))

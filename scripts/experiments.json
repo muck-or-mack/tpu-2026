@@ -139,5 +139,63 @@
       "CURRICULUM_STRATEGY": "none",
       "SHUFFLE_TRAIN_DATA": "true"
     }
+  },
+  "rloo-control": {
+    "description": "Matched control for the rloo arm: improvement-2 settings with the standard group-mean advantage estimator, capped at the productive step region to avoid the over-training rot seen in the full 5h runs.",
+    "source_ref": "improvement-2",
+    "data_policy": "repeat_gsm8k",
+    "env": {
+      "DATA_SOURCE": "kaggle",
+      "REWARD_PROFILE": "improvement-2",
+      "ADVANTAGE_ESTIMATOR": "grpo",
+      "NUM_EPOCHS": "1",
+      "REPEAT_TRAIN_DATA": "true",
+      "NUM_BATCHES": "None",
+      "NUM_EVAL_BATCHES": "50",
+      "EVAL_EVERY_N_STEPS": "250",
+      "TRAINING_STEP_CAP": "3000",
+      "LR_SCHEDULE_STEPS": "8000",
+      "WARMUP_STEPS": "800",
+      "MAX_WALL_TIME_HOURS": "5",
+      "SAVE_INTERVAL_STEPS": "500",
+      "MAX_TO_KEEP": "3",
+      "NUM_GENERATIONS": "8",
+      "BETA": "0.10",
+      "LEARNING_RATE": "1e-6",
+      "TEMPERATURE": "0.7",
+      "TOP_P": "0.95",
+      "TOP_K": "50",
+      "CURRICULUM_STRATEGY": "none",
+      "SHUFFLE_TRAIN_DATA": "true"
+    }
+  },
+  "rloo": {
+    "description": "improvement-2 settings with the leave-one-out (RLOO) advantage estimator instead of the standard group-mean one. Single isolated change vs rloo-control; same step cap for a matched comparison.",
+    "source_ref": "improvement-2",
+    "data_policy": "repeat_gsm8k",
+    "env": {
+      "DATA_SOURCE": "kaggle",
+      "REWARD_PROFILE": "improvement-2",
+      "ADVANTAGE_ESTIMATOR": "rloo",
+      "NUM_EPOCHS": "1",
+      "REPEAT_TRAIN_DATA": "true",
+      "NUM_BATCHES": "None",
+      "NUM_EVAL_BATCHES": "50",
+      "EVAL_EVERY_N_STEPS": "250",
+      "TRAINING_STEP_CAP": "3000",
+      "LR_SCHEDULE_STEPS": "8000",
+      "WARMUP_STEPS": "800",
+      "MAX_WALL_TIME_HOURS": "5",
+      "SAVE_INTERVAL_STEPS": "500",
+      "MAX_TO_KEEP": "3",
+      "NUM_GENERATIONS": "8",
+      "BETA": "0.10",
+      "LEARNING_RATE": "1e-6",
+      "TEMPERATURE": "0.7",
+      "TOP_P": "0.95",
+      "TOP_K": "50",
+      "CURRICULUM_STRATEGY": "none",
+      "SHUFFLE_TRAIN_DATA": "true"
+    }
   }
 }

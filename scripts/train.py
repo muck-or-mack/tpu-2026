@@ -28,6 +28,7 @@ from tunix.rl.rollout import base_rollout
 from tunix.sft import metrics_logger
 
 from config import (
+    ADVANTAGE_ESTIMATOR,
     B1, B2,
     BETA,
     CKPT_DIR,
@@ -67,6 +68,7 @@ from config import (
 from data import SOURCE_CHOICES, build_train_val_test
 from model import build_mesh, download_weights, load_base_model, get_lora_model, load_tokenizer
 from rewards import REWARD_FNS, latest_eval_check_answer
+from metrics import advantage_divergence_metric
 
 
 class WallTimeLimitedIterable:
@@ -295,12 +297,16 @@ def main():
         num_iterations=NUM_ITERATIONS,
         beta=BETA,
         epsilon=EPSILON,
+        advantage_estimator=ADVANTAGE_ESTIMATOR,
     )
 
     rl_cluster = rl_cluster_lib.RLCluster(
         actor=lora, reference=base, tokenizer=tokenizer, cluster_config=cluster_cfg,
     )
-    trainer = GRPOLearner(rl_cluster=rl_cluster, reward_fns=REWARD_FNS, algo_config=grpo_cfg)
+    trainer = GRPOLearner(
+        rl_cluster=rl_cluster, reward_fns=REWARD_FNS, algo_config=grpo_cfg,
+        metric_fns=[advantage_divergence_metric],
+    )
     if args.save_best_eval_check_answer:
         trainer.rl_cluster.actor_trainer.with_training_hooks(BestEvalCheckAnswerCheckpointHook())
 
