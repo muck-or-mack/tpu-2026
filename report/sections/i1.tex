@@ -1,0 +1,48 @@
+\qhead{I.1}{Reproducing the baseline}{10 marks}
+\label{sec:i1}
+
+The baseline ran at commit \texttt{dbf7f93} and reproduces the default configuration
+as it stood when the baseline was set: $K=2$, $\beta=0.08$, learning rate
+$3\times10^{-6}$. \texttt{config.py}'s module defaults were later changed to the
+current $K=12$, $\beta=0.10$, $10^{-6}$, which is why they no longer match. The run
+used the full 5\,h wall-clock cap (18{,}014\,s) and completed 39{,}478 GRPO steps.
+
+Accuracy is measured on the full 1{,}319-question Kaggle GSM8K test split. Greedy
+decoding is deterministic, so the accuracy does not depend on the generation seed
+(fixed at 33). The reported 95\% intervals are 10{,}000-sample bootstraps over the
+eval prompts at a fixed resampling seed of 0. The base \texttt{gemma-3-1b-it} scores
+\textbf{47.61\%} [45.0--50.3] but almost never uses the answer template (format
+4.5\%). The finetuned model does not improve on this: its
+best checkpoint (step 512) reaches 42.46\% [39.7--45.1] and its final checkpoint
+0.0\%, so GRPO here buys format adherence (4.5\% $\to$ 86\%) rather than accuracy,
+the two intervals overlapping only at 45.0--45.1.
+
+Figure~\ref{fig:i1} plots the baseline's training reward and reference KL, which
+stay productive only to about step 540 and then flatten. I read the collapse as a
+degenerate-group failure. After a brief instability, with the train KL spiking to
+around 5.3, the completions collapse to empty, and since identical empty outputs all
+earn the same penalty the within-group reward standard deviation falls to zero. The
+advantage $(r_i-\bar r)/\sigma_r$ is then zero and the gradient vanishes, freezing
+the policy for the remaining $\sim$38{,}700 steps. The KL reads $\sim$0 over this
+stretch as an artefact of the empty completions, whose per-token KL has no tokens to
+average over, rather than a genuine return to $\pi_{\text{ref}}$. The learning-rate
+schedule reaches zero only at step 3{,}364, well after the freeze, so I treat it as a
+latent risk rather than the cause.
+
+\paragraph{Baseline patches.} Two bugs in the shipped pipeline were fixed, and all
+reported numbers use the corrected harness. The original \texttt{evaluate.py} scored
+the untrained model rather than the restored checkpoint (fixed in \texttt{460291b},
+which also added a baseline-evaluation option), and a token-count rounding bug was
+corrected in \texttt{2bbe55f} (touching \texttt{train.py}, \texttt{evaluate.py} and
+\texttt{config.py}). The 5\,h wall-time cap, lightweight in-training evaluation and
+best-checkpoint saving are adaptations to the TPU budget, not bug fixes.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\linewidth]{baseline_reward_kl}
+  \caption{Baseline (5\,h run, commit \texttt{dbf7f93}): train mean reward (left)
+  and reference KL (right) vs GRPO step, zoomed to step 3{,}500. Productive to
+  $\sim$step 540, then reward flatlines at the empty-output penalty and KL falls to
+  $\sim$0 as completions collapse; flat thereafter to step 39{,}478.}
+  \label{fig:i1}
+\end{figure}

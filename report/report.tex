@@ -1,0 +1,57 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[a4paper,margin=2.0cm]{geometry}  % brief floor (>= 2cm); widest legal text block
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+\setlength{\parindent}{1em}
+\setlength{\parskip}{2pt}
+\frenchspacing
+\setlength{\emergencystretch}{3em}  % prefer a slightly loose line over an overfull box (long code identifiers)
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.85}
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{10pt plus 0pt}
+\makeatother
+
+\newcommand{\reportheader}{%
+  \begin{center}
+    {\large\bfseries Multi-Agent Systems and Agentic AI: Practical Examination}\\[3pt]
+    Candidate \texttt{cm2306}\\[3pt]
+    {\small Sections I.1--I.3 are a team project with jointly owned runs.
+    Team: \texttt{cm2306}, \texttt{tjh200}, \texttt{ep787}, \texttt{rs2398}.}
+  \end{center}
+  \vspace{0.4em}
+}
+
+\input{headings}
+
+\begin{document}
+
+\reportheader
+
+\parthead{Part I\quad GRPO finetuning of Gemma 3 on a TPU}{90 marks}
+
+\input{sections/i1}
+\input{sections/i2}
+\input{sections/i3}
+
+\clearpage
+\input{sections/i4}
+
+\clearpage
+\parthead{Part II\quad Adaptive planning in cmbagent\_lg}{30 marks}
+
+\input{sections/partii}
+
+\end{document}

@@ -1,0 +1,139 @@
+\label{sec:partii}
+
+\qhead{II.1}{Workflow}{12 marks}
+
+Figure~\ref{fig:partii} is the compiled adaptive-planning graph, and I read it as a
+compact closed loop wrapped around two existing modules. It consumes a \texttt{Plan}
+built by the separate \texttt{planning} module and executes it one step at a time,
+rewriting only the steps that have not yet run, and only when a result warrants it.
+Four nodes drive the loop. \texttt{execute\_step} is \texttt{deep\_research}'s
+\texttt{run\_step} reused unchanged, dispatching the current step to the engineer
+(\texttt{self\_debug}) or researcher subgraph, recording a summary and a structured
+outcome, advancing the step index and checkpointing. After each step
+\texttt{adaptive\_review} runs a single language model as a critic
+(\texttt{plan\_reviewer\_model}) which, given the summary of the step just finished
+and the steps still pending, returns a typed verdict whose \texttt{needs\_adaptation}
+flag is what triggers a revision. When it does, \texttt{replan\_tail} invokes a second
+model as a generator (\texttt{planner\_model}) that rewrites the pending tail under the
+same dynamic schema the initial planner used, and \texttt{merge\_plan} splices that new
+tail onto the completed prefix.
+
+Two conditional routers govern the flow. \texttt{route\_after\_review} halts the run
+when the last step failed or the plan is exhausted, diverts to \texttt{replan\_tail}
+when the reviewer asks for it, and otherwise advances to the next step, whilst
+\texttt{route\_after\_merge} simply returns to execution unless the merged plan is now
+exhausted. The revision is deliberately narrow. \texttt{merge\_plan} rebuilds the plan
+as \texttt{completed\_prefix + new\_tail}, so only the not-yet-executed tail can change,
+and since that splice is structural rather than prompted, the completed steps and their
+recorded history survive even if the replanner ignores its instruction to leave them
+alone. Termination rests on \texttt{step\_index} advancing one step per execution
+against the plan length. With no adaptation the plan is fixed, so the index reaches the
+end and the run stops, but the adaptive branch weakens this guarantee, because
+\texttt{merge\_plan} resets the tail and the only length cap,
+\texttt{maximum\_number\_of\_steps\_in\_plan}, is a planner-prompt instruction rather
+than a schema or code limit. A run repeatedly told to adapt therefore has no hard bound
+and relies on the reviewer eventually returning \texttt{needs\_adaptation} false, a soft
+stopping condition I return to in II.2. The adaptive machinery is thus a thin layer:
+\texttt{planning} builds the initial plan through its own propose-critique loop and
+\texttt{deep\_research} executes it, whilst only \texttt{adaptive\_review},
+\texttt{replan\_tail} and \texttt{merge\_plan} are genuinely new.
+
+\qhead{II.2}{Problems}{9 marks}
+
+The most serious problem I find is that failure halts the workflow instead of driving
+adaptation. \texttt{route\_after\_review} tests whether the last step was fulfilled
+before it ever consults the reviewer's verdict, so a failed step routes straight to END
+and its \texttt{needs\_adaptation} flag is never read, even though
+\texttt{adaptive\_review} has already spent a model call producing it. The same ordering
+locks the reviewer out at the other end of the run, because the plan-exhausted check
+also precedes the \texttt{needs\_adaptation} branch, so once the final step has executed
+the reviewer fires one last call that cannot act and can never extend a plan that has
+run its course. A failure is the most informative signal the system receives, and a
+finished plan is the natural moment to ask what should come next, yet the adaptive layer
+is structurally deaf to both. This inverts the closed-loop intent set out in Lecture 15,
+where re-evaluating the remaining sub-tasks in light of each result is the whole point
+of the modification. The cause is structural and, I think, revealing. The adaptive
+branch was bolted onto \texttt{deep\_research}'s original exit-on-failure loop, whose
+only outcomes were to crash out or to continue, and that loop was never reworked to feed
+either event into the replanner.
+
+The second problem is self-critique collapse. The reviewer and the replanner read their
+models from \texttt{plan\_reviewer\_model} and \texttt{planner\_model}, but both default
+to \texttt{None} in \texttt{PlanContext}, so unless they are set by hand the critic and
+the generator resolve to one and the same model. Lecture 6 warns that a model asked to
+judge its own output converges within a few rounds, because the critique occupies the
+same semantic region as the generation it is meant to challenge, and the default
+configuration walks straight into that failure mode. What makes this worse is that it is
+not local to the adaptive layer. Tracing the defaults through, I found the same
+critic-equals-generator collapse in every propose-critique loop in the system: the
+initial planner against its reviewer, the engineer against its evaluator in
+\texttt{self\_debug}, and the researcher against its evaluator, all of which fall back to
+the single default model. The review is also only a single model call, where Lecture 15
+recommends the review step itself be a propose-critique loop, so the design
+under-implements its own stated pattern.
+
+Three further weaknesses follow from the code, and the first struck me most. Nothing
+bounds the number of replan cycles, because \texttt{maximum\_number\_of\_steps\_in\_plan}
+caps only a single plan's length (II.1), not how many times the tail may be rewritten, so
+a run that keeps succeeding can adapt without limit. What makes this an oversight rather
+than a deliberate choice is that the surrounding code bounds its other two loops
+carefully, the initial planner by \texttt{num\_rounds} and each step's retries by
+\texttt{max\_n\_attempts}, so the one loop the modification actually adds is also the only
+unbounded one. Robustness is the second gap, since neither model call is wrapped in error
+handling and \texttt{merge\_plan} never checks that the new tail is non-empty or genuinely
+different, so a single malformed structured output crashes the whole graph. The third is
+an asymmetry of context, because the replanner is handed the entire
+\texttt{step\_summaries} history whilst the reviewer that triggered it saw only the last
+step, so the decision to adapt and the rewrite that acts on it are taken from different,
+and steadily growing, views of the run.
+
+\qhead{II.3}{Improvements}{9 marks}
+
+The failure-halts problem is the one I would fix first. Routing a step with
+\texttt{fulfilled=False} into \texttt{replan\_tail}, or into a dedicated recovery node,
+would let the system replan around a dead end instead of abandoning the task, and
+extending the same route to the exhausted-plan case would let a finished plan be
+deliberately continued rather than silently stopped. The risk is thrashing on a
+genuinely unrecoverable step, so I would gate the new edge with a per-step failure
+budget that falls back to END once it is spent.
+
+The same-model collapse is the cheapest to address, since pointing
+\texttt{plan\_reviewer\_model} at a different model from \texttt{planner\_model} is
+already supported by the two separate fields and costs only the configuration. Because
+that collapse runs through every propose-critique loop in the system, I would apply the
+fix uniformly rather than patch the adaptive layer alone. The trade-off is a second
+model's cost and latency on every adaptation, and where that is unacceptable,
+diversifying the critic's prompt and sampling temperature is a weaker but free
+alternative. To follow Lecture 15 more closely I would also replace the single review
+call with a short propose-critique loop, at the price of several model calls per step
+instead of one.
+
+To stop unbounded adaptation I would add the bound the codebase already applies
+elsewhere, routing to END once \texttt{adaptive\_history}, which holds one entry per
+revision, reaches a \texttt{max\_plan\_revisions} limit that mirrors \texttt{num\_rounds}
+and \texttt{max\_n\_attempts}. The cost is that a hard cap can occasionally cut off an
+adaptation genuinely needed late in a run. Robustness needs two cheap guards, wrapping
+each model call in error handling and validating in \texttt{merge\_plan} that the new
+tail is non-empty and differs from the old one, falling back to the existing tail
+otherwise, which turns a crash into a recoverable event at the price of defining a
+sensible degraded mode. Finally, I would bound the growing replan prompt with a recent
+window of \texttt{step\_summaries} plus a running summary, shared by the reviewer and
+replanner so the decision and the rewrite stay coherent, accepting some loss of
+long-range detail. None of these changes touches the reused \texttt{execute\_step}, so
+each can be added to the adaptive layer on its own.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.95\linewidth]{partii_diagram}
+  \caption{II.1: the adaptive-planning graph (frozen branch d7d0592). Four nodes
+  (execute\_step, adaptive\_review, replan\_tail, merge\_plan) and two conditional
+  routers (route\_after\_review, route\_after\_merge); the adaptive branch
+  (adaptive\_review $\to$ replan\_tail $\to$ merge\_plan) rewrites only the
+  not-yet-executed tail and splices it onto the fixed completed prefix.}
+  \label{fig:partii}
+\end{figure}
+
+\vspace{0.5em}
+\noindent\footnotesize Studied commit:
+\href{https://github.com/borisbolliet/cmbagent_lg/commit/d7d0592}{cmbagent\_lg
+adaptive-planning d7d0592}.

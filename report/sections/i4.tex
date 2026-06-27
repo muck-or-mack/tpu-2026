@@ -1,0 +1,309 @@
+\qhead{I.4}{GRPO theory}{40 marks}
+\label{sec:i4}
+
+\subq{Q1}{Variance and covariance of the GRPO gradient}
+
+\paragraph{(i)} Two features of the setup do the work. The responses
+$a_1,\dots,a_K$ are held fixed, so each score
+$h_i=\nabla_\theta\log\pi_\theta(a_i\mid q)$ is a constant vector and the only
+randomness in $X_i=h_i\hat A_i$ is the reward noise. The rewards are i.i.d.\ with
+mean $\mu$, so by linearity of expectation the group mean has
+$\mathbb{E}[\bar r]=\frac1K\sum_k\mathbb{E}[r_k]=\mu$. The advantage is a linear
+function of the rewards, $\hat A_i=(r_i-\bar r)/\sigma_r$ with $\sigma_r=\sigma$ a known
+constant, hence
+\begin{equation}
+  \mathbb{E}[\hat A_i]=\frac{\mathbb{E}[r_i]-\mathbb{E}[\bar r]}{\sigma}
+  =\frac{\mu-\mu}{\sigma}=0 .
+\end{equation}
+As $h_i$ is constant it factors out of the expectation, so
+$\mathbb{E}[X_i]=h_i\,\mathbb{E}[\hat A_i]=0$ and
+\begin{equation}
+  \mathbb{E}[\hat g]=\frac1K\sum_{i=1}^K\mathbb{E}[X_i]=0 .
+\end{equation}
+This vanishes only because the reward noise about the fixed mean averages to zero,
+not because the policy is at a stationary point. The true policy gradient is an
+expectation over the responses the policy itself \emph{generates}, in which
+higher-reward responses are sampled more often and contribute a systematic
+non-zero term that is simply absent once the responses are frozen.
+
+\paragraph{(ii)} The term shared by every advantage is the group mean $\bar r$,
+subtracted inside each $\hat A_i$; it couples the $\hat A_i$ even though the raw
+rewards are independent. For mean-zero quantities the covariance is just the second
+moment, $\operatorname{Cov}(X_i,X_j)=\mathbb{E}[X_iX_j^\top]
+-\mathbb{E}[X_i]\mathbb{E}[X_j]^\top=\mathbb{E}[X_iX_j^\top]$ because
+$\mathbb{E}[X_i]=0$. Writing
+$X_iX_j^\top=(h_i\hat A_i)(h_j\hat A_j)^\top=\hat A_i\hat A_j\,h_ih_j^\top$, the
+random scalars separate from the deterministic outer product
+$h_ih_j^\top\in\mathbb{R}^{d\times d}$, leaving
+\begin{equation}
+  \operatorname{Cov}(X_i,X_j)=\mathbb{E}[\hat A_i\hat A_j]\,h_ih_j^\top
+  =\frac{\operatorname{Cov}(r_i-\bar r,\,r_j-\bar r)}{\sigma^2}\,h_ih_j^\top,
+\end{equation}
+where the last step uses $\hat A_i\hat A_j=(r_i-\bar r)(r_j-\bar r)/\sigma^2$ and
+$\mathbb{E}[(r_i-\bar r)(r_j-\bar r)]=\operatorname{Cov}(r_i-\bar r,r_j-\bar r)$
+(the centred rewards have zero mean, so their product expectation is their
+covariance). Expanding by the bilinearity of covariance,
+\begin{equation}
+  \operatorname{Cov}(r_i-\bar r,\,r_j-\bar r)
+  =\operatorname{Cov}(r_i,r_j)-\operatorname{Cov}(r_i,\bar r)
+   -\operatorname{Cov}(\bar r,r_j)+\operatorname{Var}(\bar r).
+\end{equation}
+For $i\ne j$ independence gives $\operatorname{Cov}(r_i,r_j)=0$. Bilinearity also
+gives $\operatorname{Cov}(r_i,\bar r)=\frac1K\sum_k\operatorname{Cov}(r_i,r_k)
+=\sigma^2/K$ (only the $k=i$ term survives), and the variance of the mean of $K$
+independent rewards is $\operatorname{Var}(\bar r)=\frac1{K^2}\sum_k\operatorname{Var}(r_k)
+=\sigma^2/K$. Substituting,
+\begin{equation}
+  \operatorname{Cov}(r_i-\bar r,\,r_j-\bar r)
+  =0-\frac{\sigma^2}{K}-\frac{\sigma^2}{K}+\frac{\sigma^2}{K}=-\frac{\sigma^2}{K},
+  \qquad
+  \operatorname{Cov}(X_i,X_j)=-\frac1K\,h_ih_j^\top .
+\end{equation}
+The reward variance cancels, the numerator's $\sigma^2$ against the $\sigma^2$ from
+normalising $\hat A$, leaving the pure number $-\tfrac1K$; the negative sign is
+structural. Deviations from a
+sample mean sum to zero by construction, $\sum_i(r_i-\bar r)=0$, so the centred
+rewards obey one linear constraint: if a deviation is large and positive the rest
+must fall to keep the sum at zero. Subtracting $\bar r$ builds exactly this coupling
+into the advantages, which is why no two of them can rise together.
+
+\paragraph{(iii)} The variance of a scaled sum of \emph{correlated} vectors retains
+every pairwise term,
+\begin{equation}
+  \operatorname{Var}(\hat g)
+  =\frac1{K^2}\Big[\sum_i\operatorname{Var}(X_i)+\sum_{i\ne j}\operatorname{Cov}(X_i,X_j)\Big],
+\end{equation}
+and the off-diagonal covariances cannot be dropped precisely because part~(ii)
+showed the $X_i$ are correlated. For the diagonal,
+$\operatorname{Var}(X_i)=h_ih_i^\top\operatorname{Var}(\hat A_i)$ (a deterministic
+vector scales a scalar variance into a rank-one matrix), and
+$\operatorname{Var}(\hat A_i)=\operatorname{Var}(r_i-\bar r)/\sigma^2$ with
+$\operatorname{Var}(r_i-\bar r)=\sigma^2-2\tfrac{\sigma^2}{K}+\tfrac{\sigma^2}{K}
+=\sigma^2\tfrac{K-1}{K}$, so $\operatorname{Var}(X_i)=\tfrac{K-1}{K}h_ih_i^\top$.
+Substituting both pieces and using
+$\sum_{i\ne j}h_ih_j^\top=(\sum_ih_i)(\sum_ih_i)^\top-\sum_ih_ih_i^\top$,
+\begin{equation}
+\begin{aligned}
+  \operatorname{Var}(\hat g)
+  &=\frac1{K^2}\bigg[\frac{K-1}{K}\sum_ih_ih_i^\top
+    -\frac1K\Big(\big(\textstyle\sum_ih_i\big)\big(\sum_ih_i\big)^\top
+    -\sum_ih_ih_i^\top\Big)\bigg]\\
+  &=\frac1{K^2}\sum_ih_ih_i^\top-\frac1{K^3}\Big(\sum_ih_i\Big)\Big(\sum_ih_i\Big)^\top
+  =\frac1K\,\widehat{\Sigma}_h ,
+\end{aligned}
+\end{equation}
+where the middle step uses $\tfrac{K-1}{K}+\tfrac1K=1$ to merge the two
+$\sum_ih_ih_i^\top$ terms, and the last equality is the multivariate ``sum of
+squared deviations'' identity
+$\sum_i(h_i-\bar h)(h_i-\bar h)^\top=\sum_ih_ih_i^\top-K\bar h\bar h^\top$, with
+$\bar h=\tfrac1K\sum_ih_i$. Hence $\widehat{\Sigma}_h
+=\tfrac1K\sum_i(h_i-\bar h)(h_i-\bar h)^\top$ is the empirical covariance of the
+score vectors and $\operatorname{Var}(\hat g)=\tfrac1K\widehat{\Sigma}_h$.
+
+A naive estimator that ignored the correlations would treat the $X_i$ as $K$
+independent copies of $X_1$ and predict $\operatorname{Var}(\hat g)
+=\tfrac1K\operatorname{Var}(X_1)$. This is wrong twice over: it drops the negative
+off-diagonal covariances, and it pretends the diagonal is the single matrix
+$\operatorname{Var}(X_1)$ when $\operatorname{Var}(X_i)=\tfrac{K-1}{K}h_ih_i^\top$
+in fact changes with each $h_i$. Equating the true variance to this naive form
+defines an effective sample size $K_{\text{eff}}$ through
+$\operatorname{Var}(\hat g)=\tfrac1{K_{\text{eff}}}\operatorname{Var}(X_1)$, the
+number of independent draws that would have produced the same variance:
+\begin{equation}
+  K_{\text{eff}}=\operatorname{Var}(X_1)\,\operatorname{Var}(\hat g)^{-1}
+  =(K-1)\,h_1h_1^\top\,\widehat{\Sigma}_h^{-1}.
+\end{equation}
+Both sides are $d\times d$ matrices, so $K_{\text{eff}}$ is direction-dependent;
+along a unit vector $u$ it is the scalar ratio
+$u^\top\!\operatorname{Var}(X_1)u\,/\,u^\top\!\operatorname{Var}(\hat g)u$. As
+$K\to\infty$, $\operatorname{Var}(\hat g)=\widehat{\Sigma}_h/K$ shrinks like $1/K$
+whilst $\operatorname{Var}(X_1)\to h_1h_1^\top$ saturates, so $K_{\text{eff}}$ grows
+linearly in $K$ at the direction-dependent rate $h_1h_1^\top\widehat{\Sigma}_h^{-1}$
+set by the score geometry: effective samples scale with $K$, but the multiplier can
+sit far above or below one. The geometry is starkest in the aligned case. If the $h_i$ point the same way and are equal,
+$\hat g=\bar h\,\tfrac1K\sum_i\hat A_i=0$ identically, since the zero-sum advantages
+multiply a common vector and cancel; then $\operatorname{Var}(\hat g)=0$ and
+$K_{\text{eff}}\to\infty$. If the directions agree but the magnitudes differ
+($h_i=c_iv$) the cancellation is only partial, with
+$\operatorname{Var}(\hat g)=\tfrac1{K^2}\sum_i(c_i-\bar c)^2vv^\top\ne0$.
+Anti-aligned scores do the reverse: the off-diagonal $-\tfrac1Kh_ih_j^\top$ adds to
+the variance when $h_i^\top h_j<0$, so for $K=2$ with $h_2=-h_1$ one finds
+$K_{\text{eff}}=1<K$, fewer effective samples than the nominal $K$.
+
+\subq{Q2}{KL-regularised update and monotone improvement}
+
+\paragraph{(i)} The update~$(\dagger)$ maximises a functional of $\pi$ over the
+probability simplex, so it is a constrained optimisation: maximise
+$\mathbb{E}_{a\sim\pi}[A_t(a)]-\tfrac1\eta\operatorname{KL}(\pi\|\pi_t)$ subject to
+$\sum_a\pi(a)=1$. Attaching a Lagrange multiplier $\lambda$ to the normalisation
+and differentiating with respect to $\pi(a)$, with
+$\tfrac{\partial}{\partial\pi(a)}\sum_{a'}\pi(a')\log\tfrac{\pi(a')}{\pi_t(a')}
+=\log\tfrac{\pi(a)}{\pi_t(a)}+1$,
+\begin{equation}
+  A_t(a)-\frac1\eta\Big(\log\frac{\pi(a)}{\pi_t(a)}+1\Big)+\lambda=0
+  \quad\Longrightarrow\quad
+  \pi_{t+1}(a)=\frac{\pi_t(a)\,e^{\eta A_t(a)}}{Z},
+\end{equation}
+with the multiplier absorbed into the normaliser $Z=\sum_{a'}\pi_t(a')e^{\eta A_t(a')}$.
+This is exponential tilting (a Gibbs--Boltzmann reweighting): each action's
+probability is multiplied by $e^{\eta A_t(a)}$ and renormalised. The optimiser is
+unique because the objective is strictly concave in $\pi$: the expected-advantage
+term is linear, and $\operatorname{KL}(\pi\|\pi_t)=\sum_a\pi(a)\log\tfrac{\pi(a)}{\pi_t(a)}$
+is strictly convex (its Hessian is $\operatorname{diag}(1/\pi(a))\succ0$), so
+$-\tfrac1\eta\operatorname{KL}$ is strictly concave and a strictly concave objective
+on the convex simplex has a single maximiser. The coefficient $\eta>0$ is a step
+size: as $\eta\to0$ the KL penalty dominates and $\pi_{t+1}\to\pi_t$ (no move),
+whereas as $\eta\to\infty$ the penalty vanishes and the tilt concentrates all mass
+on the highest-advantage action (greedy). The update is thus one step of mirror
+descent on the simplex, with $\eta$ trading caution against greed.
+
+\paragraph{(ii)} Write $F(\pi)=\mathbb{E}_{a\sim\pi}[A^{\pi_t}(a)]
+-\tfrac1\eta\operatorname{KL}(\pi\|\pi_t)$ for the objective in~$(\dagger)$ with the
+exact advantage $A_t=A^{\pi_t}$, so $\pi_{t+1}=\arg\max_\pi F(\pi)$. Two facts drive
+the argument. First, a policy has zero expected advantage under itself: from
+$A^{\pi_t}(a)=Q^{\pi_t}(a)-V^{\pi_t}$,
+$\mathbb{E}_{a\sim\pi_t}[A^{\pi_t}(a)]=\mathbb{E}[Q^{\pi_t}]-V^{\pi_t}=0$, so
+$J(\pi_t)=0$ and, since $\operatorname{KL}(\pi_t\|\pi_t)=0$, also $F(\pi_t)=0$.
+Second, $\pi_{t+1}$ is the maximiser of $F$, so it cannot score below $\pi_t$:
+$F(\pi_{t+1})\ge F(\pi_t)=0$, that is
+\begin{equation}
+  J(\pi_{t+1})=\mathbb{E}_{\pi_{t+1}}[A^{\pi_t}]
+  \ \ge\ \frac1\eta\operatorname{KL}(\pi_{t+1}\|\pi_t)\ \ge\ 0=J(\pi_t),
+\end{equation}
+the final inequality being the non-negativity of the KL divergence (Gibbs'
+inequality). The sequence therefore improves monotonically. In the single-step
+(bandit) setting of the question this is a genuine return gain rather than a
+relabelling, because
+$J(\pi)=\mathbb{E}_{a\sim\pi}[A^{\pi_t}(a)]=\mathbb{E}_{a\sim\pi}[R(a)]-V^{\pi_t}
+=V^\pi-V^{\pi_t}$, so $J(\pi_{t+1})\ge0$ reads directly as $V^{\pi_{t+1}}\ge V^{\pi_t}$
+(the performance-difference identity specialised to one step).
+
+The guarantee rests on two idealisations that a neural-network GRPO policy breaks.
+The advantage is not exact: it is estimated from a finite group of $K$ samples
+(Q1), so the objective actually optimised uses a noisy $\hat A_t\ne A^{\pi_t}$, and
+a step that raises the \emph{estimated} objective need not raise the true $J$.
+Nor is the optimisation exact: the proof needs only $F(\pi_{t+1})\ge F(\pi_t)$, but
+GRPO advances a parametric policy by a few gradient steps on the clipped surrogate,
+not to the softmax maximiser $\pi_t e^{\eta A_t}/Z$, so the realised step need not
+raise $F$ at all. Either departure breaks the guarantee.
+
+\paragraph{(iii)} The clipped objective places its trust region on each sampled
+action. When $\rho_t$ leaves $[1-\varepsilon,\,1+\varepsilon]$ on the improving
+side, above $1+\varepsilon$ for $\hat A_t>0$ or below $1-\varepsilon$ for
+$\hat A_t<0$, the $\min$ selects the clipped branch, which is constant in $\rho_t$,
+so its gradient is zero and there is no further pull on that action's probability;
+on the other side the unclipped branch stays active, making the region one-sided.
+The same fixed band $[1-\varepsilon,\,1+\varepsilon]$ is imposed on every sampled
+action independently, regardless of how probable that action is. The constraint
+$\operatorname{KL}(\pi_\theta(\cdot|q)\|\pi_{\text{old}}(\cdot|q))\le\delta$ implicit
+in~$(\dagger)$ is instead a single joint bound on the whole conditional
+distribution, to which each action contributes in proportion to its probability
+mass. The qualitative difference is thus local and mass-insensitive versus global
+and mass-weighted: the clip polices each sampled action on its own with a flat
+dead-zone, whilst the KL ball couples all actions through one mass-weighted
+aggregate.
+
+\subq{Q3}{Mixture proposals, baseline shift, weight collapse}
+
+\paragraph{(i)} The policy gradient is an expectation under $\pi_{\text{old}}$, but
+the samples now come from $\pi_{\text{mix}}$, so a change of measure is needed. For
+any integrand $f$, importance sampling rewrites
+$\mathbb{E}_{a\sim\pi_{\text{old}}}[f(a)]
+=\mathbb{E}_{a\sim\pi_{\text{mix}}}\big[\tfrac{\pi_{\text{old}}(a|q)}{\pi_{\text{mix}}(a|q)}f(a)\big]$,
+which is valid because
+$\pi_{\text{mix}}=(1-\alpha)\pi_{\text{old}}+\alpha\pi_{\text{unif}}
+\ge(1-\alpha)\pi_{\text{old}}>0$ wherever $\pi_{\text{old}}>0$, so the ratio never
+divides by zero. Taking $f(a)=\nabla_\theta\log\pi_\theta(a|q)\,\hat A$ and averaging
+over $K$ draws $a_i\sim\pi_{\text{mix}}$,
+\begin{equation}
+  \hat g_{\text{mix}}=\frac1K\sum_{i=1}^K w_i\,\nabla_\theta\log\pi_\theta(a_i|q)\,\hat A_i,
+  \qquad
+  w_i=\frac{\pi_{\text{old}}(a_i|q)}{\pi_{\text{mix}}(a_i|q)} ,
+\end{equation}
+where $w_i$ re-weights each mixture sample back onto the distribution the gradient
+is defined over.
+
+\paragraph{(ii)} As $\alpha\to0$ the mixture collapses,
+$\pi_{\text{mix}}\to\pi_{\text{old}}$, so every weight $w_i\to1$ and
+$\hat g_{\text{mix}}\to\frac1K\sum_i\nabla_\theta\log\pi_\theta(a_i|q)\hat A_i
+=\hat g_{\text{GRPO}}$ on the same realised actions.
+
+\paragraph{(iii)(a)} Expectation is linear in the sampling distribution, so the
+value of the mixture is the mixture of the values:
+\begin{equation}
+  V^{\pi_{\text{mix}}}(q)=\mathbb{E}_{a\sim\pi_{\text{mix}}}[R(q,a)]
+  =(1-\alpha)\,V^{\pi_{\text{old}}}(q)+\alpha\,V^{\pi_{\text{unif}}}(q).
+\end{equation}
+
+\paragraph{(iii)(b)} The weights do not fix the baseline by themselves. The group
+mean $\bar r=\frac1K\sum_i r_i$ is an unweighted average of rewards sampled from
+$\pi_{\text{mix}}$, so by part~(iii)(a) it estimates $V^{\pi_{\text{mix}}}$, whilst
+the $w_i$ multiply only the gradient term and leave the centring untouched; an
+advantage built on a baseline tracking $V^{\pi_{\text{mix}}}$ is centred on the
+wrong value. Restoring the correct centre needs a self-normalised
+importance-weighted mean,
+\begin{equation}
+  \bar r_w=\frac{\sum_j w_j r_j}{\sum_j w_j},
+  \qquad
+  \hat A_i=\frac{r_i-\bar r_w}{\sigma_r},
+\end{equation}
+which is consistent for $V^{\pi_{\text{old}}}$ because
+$\mathbb{E}_{\pi_{\text{mix}}}[wR]=\mathbb{E}_{\pi_{\text{old}}}[R]=V^{\pi_{\text{old}}}$
+and $\mathbb{E}_{\pi_{\text{mix}}}[w]=\mathbb{E}_{\pi_{\text{old}}}[1]=1$, so the
+ratio of the two converges to $V^{\pi_{\text{old}}}$, putting the baseline back on the
+right centre. The estimator is then consistent for the $\pi_{\text{old}}$ gradient;
+exact unbiasedness at finite $K$ further needs the baseline for term $i$ to omit
+$a_i$ (a leave-one-out weighted mean), the same leave-one-out structure as the
+$\tfrac{K-1}{K}$ factor in Q1.
+
+\paragraph{(iv)} Each term of $\hat g_{\text{mix}}$ is a weighted gradient $w_ig_i$
+with $g_i=\nabla_\theta\log\pi_\theta(a_i|q)\hat A_i$. Importance weighting keeps the
+mean fixed (the estimator is unbiased), so the variance is governed by the second
+moment,
+\begin{equation}
+  \operatorname{Var}(w_ig_i)=\mathbb{E}[w_i^2g_i^2]-\big(\mathbb{E}[w_ig_i]\big)^2,
+  \qquad
+  \mathbb{E}[w_i^2g_i^2]
+  =\mathbb{E}_{\pi_{\text{old}}}\!\Big[\tfrac{\pi_{\text{old}}}{\pi_{\text{mix}}}\,g^2\Big],
+\end{equation}
+the last form using
+$\mathbb{E}_{\pi_{\text{mix}}}[(\pi_{\text{old}}/\pi_{\text{mix}})^2g^2]
+=\mathbb{E}_{\pi_{\text{old}}}[(\pi_{\text{old}}/\pi_{\text{mix}})g^2]$. Mixing
+\emph{increases} the variance when $R$ is well-behaved under $\pi_{\text{old}}$: if
+$g$ is roughly the same across the responses $\pi_{\text{old}}$ visits, then
+$\mathbb{E}[w^2g^2]\approx g^2\mathbb{E}[w^2]=g^2(1+\operatorname{Var}(w))$, larger
+than the unweighted $g^2$ by the weight dispersion, with no compensating gain
+because $\pi_{\text{unif}}$ covers no region that mattered. Mixing \emph{decreases}
+the variance when $|R|$, and hence $|g|$, is large only on responses
+$\pi_{\text{old}}$ rarely produces but $\pi_{\text{unif}}$ reaches: there
+$\pi_{\text{mix}}>\pi_{\text{old}}$, so $\tfrac{\pi_{\text{old}}}{\pi_{\text{mix}}}<1$
+scales down exactly the large-$g^2$ terms, pulling
+$\mathbb{E}_{\pi_{\text{old}}}[\tfrac{\pi_{\text{old}}}{\pi_{\text{mix}}}g^2]$ below
+the un-mixed $\mathbb{E}_{\pi_{\text{old}}}[g^2]$, whose rare high-$|g|$ hits were the
+source of its variance.
+
+\paragraph{(v)(a)} With a constant per-token ratio $c$ the sequence weight is
+$w_i=c^T$, geometric in the response length, so $w_i\to0$ as $T\to\infty$ when
+$c<1$ (and $w_i\to\infty$ when $c>1$). The case $c<1$ is the typical one for
+$\alpha>0$: on an exploratory token, one the mixture reaches through its uniform
+component, $\pi_{\text{mix}}>\pi_{\text{old}}$, so $c=\pi_{\text{old}}/\pi_{\text{mix}}<1$.
+
+\paragraph{(v)(b)} Because $c^T$ decays exponentially in $T$, the contribution
+$w_i\nabla_\theta\log\pi_\theta\,\hat A_i$ of a long rollout is driven towards zero
+and the gradient loses its signal. When the per-token ratios instead vary across
+rollouts ($w_i=c_i^T$ spanning orders of magnitude) one rollout dominates the sum
+and the Kish effective sample size $(\sum_iw_i)^2/\sum_iw_i^2$ falls towards $1$;
+either regime leaves $\hat g_{\text{mix}}$ unreliable for long $T$. A concrete fix is
+truncated importance sampling: cap each weight at a ceiling, $w_i\leftarrow\min(w_i,C)$,
+which bounds the dispersion and halts the collapse at the price of a controlled
+bias, since the clipped weights no longer reproduce the exact $\pi_{\text{old}}$
+expectation. The trade-off is bias for variance; alternatively, shrinking $\alpha$
+reduces the collapse but buys less exploration.
+
+These results connect back to Part I. The variance structure of Q1 is what the
+advantage-estimator choice studied in I.3 turns on and off; the clip trust region of
+Q2(iii) is the dead knob of I.2(d), inert at $\mu=1$ but activated by the
+\texttt{iterations} run, where binding the per-token ratio left the reference KL
+free to blow up, the local-versus-global gap of Q2(iii) made concrete;
+and the per-token product of ratios in Q3 is the same one that makes Tunix's
+per-token clip in I.2(d) depart from the lecture's per-sequence form.

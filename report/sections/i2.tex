@@ -1,0 +1,46 @@
+\qhead{I.2}{Understanding the baseline}{10 marks}
+\label{sec:i2}
+
+\textbf{(a) The three policies.}~Under LoRA they share the frozen base weights $W_0$ and
+differ only in their adapters. The actor $\pi_\theta$ is $W_0$ plus the trainable
+rank-64 LoRA adapters (built by \texttt{get\_lora\_model}) and is the only policy
+carrying trainable parameters; $\pi_\theta$ and $\pi_{\text{old}}$ are the same
+network with different adapter snapshots. The reference $\pi_{\text{ref}}$ is the
+bare base model (\texttt{load\_base\_model}), passed unchanged as the GRPO reference
+for the KL anchor; with the adapter zero-initialised ($B=0$) it equals $\pi_\theta$
+exactly at the start. The sampling policy $\pi_{\text{old}}$ is the actor frozen at
+rollout time, the fixed denominator of the importance ratio; with
+\texttt{NUM\_ITERATIONS}$=\mu=1$ each batch of rollouts is used once, so $\pi_\theta$
+has not moved from $\pi_{\text{old}}$ when $\rho_i$ is formed and $\rho_i\equiv1$.
+
+\textbf{(b) Group size and estimator.}~The group size is \texttt{NUM\_GENERATIONS}, $12$ by default in
+\texttt{config.py} but $K=2$ in the baseline profile. Tunix computes the standard
+group-mean advantage $(r_i-\bar r)/\sigma_r$ (its \texttt{compute\_advantages},
+registered \texttt{"grpo"} and the \texttt{GRPOConfig} default), not the
+leave-one-out form. Their centrings are proportional,
+$r_i-\bar r=\tfrac{K-1}{K}(r_i-b_i)$ with $b_i$ the leave-one-out baseline (I.4 Q1);
+\texttt{"grpo"} alone then divides by $\sigma_r$.
+
+\textbf{(c) Shaping versus correctness.}~The baseline profile sums four functions in \texttt{rewards.py}: two
+shaping terms, \texttt{match\_format\_\allowbreak exactly\_unscaled} ($+3$ for the
+full template) and \texttt{match\_format\_\allowbreak approximately\_baseline}
+($\pm0.5$ on each of five tag checks); the ``true'' correctness reward,
+\texttt{check\_answer\_legacy} (the bracketed solution scored against ground truth);
+and \texttt{check\_numbers\_legacy}, a looser numeric fallback. With the correctness
+reward alone, almost every early rollout fails to produce the template, so
+\texttt{check\_answer\_legacy} returns $0$ across the group: the within-group
+$\sigma_r$ is zero and the advantage $(r_i-\bar r)/\sigma_r$ vanishes (a $10^{-6}$
+denominator floor makes it exactly $0$, not undefined), so no gradient flows. The
+shaping terms vary across equally-wrong rollouts, restoring $\sigma_r>0$ to
+bootstrap learning. This is the mechanism behind the I.1 collapse: an empty
+completion scores exactly $-2.5$ (five failed tag checks at $-0.5$, the rest $0$),
+the floor the baseline reward settles at.
+
+\textbf{(d) The clipped surrogate.}~It is the PPO term in Tunix's \texttt{grpo\_loss\_fn}
+(\texttt{algo\_core.py}): the per-token importance ratio is clipped to within
+$\varepsilon=\texttt{EPSILON}=0.2$ (\texttt{config.py}) of one. The deviation from
+the lecture form is exactly the one flagged there, a per-token rather than
+per-response ratio. More telling for the baseline, at \texttt{NUM\_ITERATIONS}$=\mu=1$
+the ratio is identically one (I.2a), so the clip never binds: a dead knob. It becomes
+live only in the $\mu=2$ run of I.3, the one run that reuses rollouts, which
+destabilised to a reference KL of 13.7.
