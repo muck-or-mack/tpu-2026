@@ -21,6 +21,15 @@ Most runtime defaults live in `scripts/config.py`, including `CKPT_DIR`,
 `TENSORBOARD_DIR`, `EXPERIMENT_NAME`, `DEFAULT_EVAL_STEP`, `DATA_SOURCE`, and
 `EVAL_DATA_SOURCE`.
 
+The checkpoint, TensorBoard, and eval-results directories (`CKPT_DIR`,
+`INTERMEDIATE_CKPT_DIR`, `TENSORBOARD_DIR` in `scripts/config.py` and
+`EVAL_RESULTS_DIR` in `scripts/evaluate.py`) are hardcoded absolute paths on the
+team's TPU VM (`/home/thomas/...`). They must be adjusted to local paths before
+running on a different machine; they are not created automatically and have no
+environment-variable override. The experiment-suite, checkpoint-root, and log
+directories used by the `run_*` helpers do accept env vars (`EXPERIMENT_SUITE_DIR`,
+`CKPT_ROOT`, `EXPERIMENT_LOG_DIR`).
+
 ## Setup
 
 Use the shared codebase and shared Tunix/JAX environment for normal runs. You do

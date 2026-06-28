@@ -101,7 +101,9 @@ WARMUP_STEPS = int(float(os.environ.get("WARMUP_STEPS", str(0.1 * LR_SCHEDULE_ST
 MAX_GRAD_NORM = _env_float_or_none("MAX_GRAD_NORM", 0.1)  # tight clipping keeps KL well-behaved
 
 # ====== Checkpointing ======
-# NOTE: /tmp is volatile. For long runs, point this at persistent storage.
+# These checkpoint and TensorBoard directories are hardcoded to the shared TPU
+# VM (/home/thomas/...). Adjust them to local paths before running on a different
+# machine; they are not created automatically and have no env-var override.
 INTERMEDIATE_CKPT_DIR = "/home/thomas/intermediate_ckpt/"
 CKPT_DIR = "/home/thomas/ckpts/"
 TENSORBOARD_DIR = "/home/thomas/tensorboard/grpo"

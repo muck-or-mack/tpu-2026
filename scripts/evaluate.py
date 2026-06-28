@@ -46,6 +46,7 @@ from model import build_mesh, download_weights, load_base_model, get_lora_model,
 from rewards import match_format, match_numbers
 
 DEFAULT_CKPT_ROOT = os.path.join(CKPT_DIR, "actor")
+# Hardcoded to the shared TPU VM; adjust to a local path on another machine.
 EVAL_RESULTS_DIR = "/home/thomas/eval_results"
 
 
