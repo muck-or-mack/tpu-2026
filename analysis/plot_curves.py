@@ -100,4 +100,22 @@ ax.legend(fontsize=8)
 savefig(fig, "length_baseline_vs_imp2")
 save_csv("length_baseline_vs_imp2", {"baseline_len": b["len"], "imp2_len": i2["len"]})
 
+# Figure (I.1, recommended): baseline completion length + reference KL together,
+# the direct collapse mechanism (length -> 0; KL spikes then reads 0 as an artefact).
+fig, ax = plt.subplots(figsize=(6, 3.6))
+ax.plot(*b["len"], color="tab:blue", lw=1)
+ax.set_xlim(0, 2000)
+ax.set_xlabel("training step")
+ax.set_ylabel("mean completion length (tokens)", color="tab:blue")
+ax.tick_params(axis="y", labelcolor="tab:blue")
+ax.axvline(512, color="grey", ls=":", lw=1)
+ax.text(525, ax.get_ylim()[1] * 0.9, "best (512)", fontsize=8)
+ax2 = ax.twinx()
+ax2.plot(*b["kl"], color="tab:orange", lw=1)
+ax2.set_ylabel("KL(policy || ref)", color="tab:orange")
+ax2.tick_params(axis="y", labelcolor="tab:orange")
+ax.set_title("baseline: completion length and KL (collapse to empty, flat to 39,478)")
+savefig(fig, "baseline_len_kl")
+save_csv("baseline_len_kl", {"len": b["len"], "kl": b["kl"]})
+
 print("wrote:", ", ".join(sorted(os.listdir(OUT))))
