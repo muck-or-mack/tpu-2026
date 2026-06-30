@@ -14,7 +14,8 @@ rollout time, the fixed denominator of the importance ratio; with
 has not moved from $\pi_{\text{old}}$ when $\rho_i$ is formed and $\rho_i\equiv1$.
 
 \textbf{(b) Group size and estimator.}~The group size is \texttt{NUM\_GENERATIONS}, $12$ by default in
-\texttt{config.py} but $K=2$ in the baseline profile. Tunix computes the standard
+\texttt{config.py} but $K=2$ in the baseline profile.
+\href{https://github.com/google/tunix}{Tunix} computes the standard
 group-mean advantage $(r_i-\bar r)/\sigma_r$ (its \texttt{compute\_advantages},
 registered \texttt{"grpo"} and the \texttt{GRPOConfig} default), not the
 leave-one-out form. Their centrings are proportional,

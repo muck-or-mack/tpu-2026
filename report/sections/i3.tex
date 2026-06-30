@@ -2,8 +2,9 @@
 \label{sec:i3}
 
 The improvement profiles target the baseline's instability rather than its
-accuracy: they raise the group size $K$ from 2 to 8 (reducing the gradient variance,
-I.4 Q1), lower the learning rate ($3\times10^{-6}\to10^{-6}\to5\times10^{-7}$), raise
+accuracy: they raise the group size $K$ from 2 to 8 (the variance reduction of I.4 Q1,
+near where the slides flag diminishing returns, and a size that fits TPU memory where the
+default 12 strains), lower the learning rate ($3\times10^{-6}\to10^{-6}\to5\times10^{-7}$), raise
 the KL coefficient, and revise the rewards so a short-output guard penalises the
 empty completions behind the I.1 collapse. On top of these, two clean one-knob
 ablations isolate data augmentation and the PPO inner-loop count $\mu$
@@ -26,19 +27,24 @@ data augmentation is marginal, not the fix. \texttt{improvement-3} versus
 knob of I.2(d) here, binding on about half the tokens, yet cannot hold that drift: it
 bounds the per-token ratio, not the reference KL (I.4 Q2).
 
-Figure~\ref{fig:i3} shows eval reward, reference KL (symlog) and completion length for
-every run on shared step-axes. The length panel is the failure-mode diagnostic: the
-baseline's completions collapse to empty near step 600 (the degenerate-group mechanism
-behind I.1), whilst the improvements hold a stable length; above, the reward peaks early
-and the KL fans out from the stable runs to the $\mu=2$ blow-up.
+Figure~\ref{fig:i3} (right) shows the reference KL for every run: near 0 for the
+collapsed baseline, $\approx0.2$ for the stable LR-$5\times10^{-7}$ runs, 1.5--2.3 for
+the LR-$10^{-6}$ runs, and a blow-up to 13.7 for $\mu=2$. The completion-length
+collapse that drives the baseline failure (the degenerate-group mechanism behind I.1)
+is shown in Figure~\ref{fig:i1}.
 
-The sharpest finding is that best-checkpoint selection makes the over-training
-nearly cosmetic: \texttt{improvement-2} settles \emph{lowest} of the improvements in
-eval reward yet holds the \emph{highest} best-checkpoint accuracy, because each run
-is delivered at an early peak. I had predicted data augmentation would be the
-primary stabiliser. The clean ablation refutes that, leaving the learning rate and
-KL coefficient as the real lever, whilst $\mu>1$, which I expected to add sample
-efficiency, instead amplified the drift.
+The sharpest finding is that best-checkpoint selection is essential, not cosmetic
+(Figure~\ref{fig:i3}, left): the baseline, \texttt{improvement-1} and the $\mu=2$ run all
+over-train to 0\% by their final checkpoints and even \texttt{improvement-2} falls to
+48.1\%, so each reported accuracy is an early peak rescued from a near-total collapse.
+That the second-highest peak (\texttt{improvement-1}) still collapses shows this is not
+merely tidying weak configurations. I had predicted data augmentation would be the
+primary stabiliser; the clean ablation refutes that. The improvement bundle moves $K$,
+the learning rate, the KL coefficient and the reward guard together, so none is isolated
+singly, but the KL trace (Figure~\ref{fig:i3}, right) ties the reference KL to the learning
+rate: among the $\mu=1$ runs the low-LR ones hold it near 0.2 against 1.5--2.3 at the
+higher LR, the raised KL coefficient moving with the rate. By contrast $\mu>1$,
+which I expected to add sample efficiency, instead amplified the drift.
 
 \begin{table}[ht]
   \centering\small
@@ -48,27 +54,36 @@ efficiency, instead amplified the drift.
     \midrule
     base \texttt{gemma-3-1b-it}   & 47.61 [45.0,\,50.3] & 4.5 & reference \\
     baseline GRPO (step 512)      & 42.46 [39.7,\,45.1] & 86  & collapses \\
+    \texttt{improvement-1} (1750) & 54.06 [51.3,\,56.7] & 84  & over-trains to 0 \\
     \texttt{improvement-2} (1250) & \textbf{55.88} [53.2,\,58.5] & 83 & highest, over-trains \\
     \texttt{improvement-3} (3250) & 52.54 [49.8,\,55.3] & 86  & stable \\
     \texttt{metamath} (8000)      & 53.45 [50.8,\,56.1] & 86  & $+$data, stable \\
     \texttt{iterations} ($\mu$=2) & 47.54 [44.8,\,50.3] & 75  & KL blow-up \\
     \bottomrule
   \end{tabular}
-  \caption{GSM8K accuracy on the 1{,}319-question Kaggle test split (best checkpoint;
-  greedy decoding at generation seed 33; CIs from 10{,}000-sample bootstraps at
-  resampling seed 0). The clean data and $\mu$ ablations are \texttt{improvement-3}
+  \caption{GSM8K accuracy on the 1{,}319-question Kaggle test split (best checkpoint,
+  chosen on a held-out validation split carved from train so the test set stays unseen
+  until final evaluation; greedy decoding at generation seed 33; CIs from
+  10{,}000-sample bootstraps at resampling seed 0). The clean data and $\mu$ ablations are \texttt{improvement-3}
   against \texttt{metamath} and against \texttt{iterations}.}
   \label{tab:i3}
 \end{table}
 
 \begin{figure}[ht]
   \centering
-  \includegraphics[width=0.62\linewidth]{i3_curves}
-  \caption{Eval mean reward (top), reference KL (middle, symlog) and mean completion
-  length (bottom) vs GRPO step for the baseline and variants, zoomed to step 15{,}500.
-  The baseline collapses to empty completions (length $\to0$); the LR-$10^{-6}$
-  improvements peak then settle with KL climbing to 1.5--2.3; the LR-$5\times10^{-7}$
-  runs hold at KL $\approx0.2$; \texttt{iterations} ($\mu$=2, KL panel only) explodes
-  to 13.7.}
+  \begin{minipage}[t]{0.49\linewidth}\centering
+    \includegraphics[width=\linewidth]{accuracy_best_vs_final}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.49\linewidth}\centering
+    \includegraphics[width=\linewidth]{i3_kl}
+  \end{minipage}
+  \caption{(left) GSM8K accuracy at the best and final checkpoints (full test split;
+  95\% bootstrap CI on the best): \texttt{baseline}, \texttt{improvement-1} and the
+  $\mu=2$ run over-train to 0\% and \texttt{improvement-2} falls to 48.1\%, so
+  best-checkpoint selection is essential, not cosmetic. (right) Reference KL vs GRPO
+  step: $\approx0.2$ for the LR-$5\times10^{-7}$ runs, 1.5--2.3 for the LR-$10^{-6}$
+  runs, and a blow-up to 13.7 for the $\mu=2$ run; eval reward is dropped as it is not
+  comparable across runs.}
   \label{fig:i3}
 \end{figure}
+
