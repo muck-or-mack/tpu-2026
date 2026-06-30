@@ -7,20 +7,24 @@ $3\times10^{-6}$. \texttt{config.py}'s module defaults were later changed to the
 current $K=12$, $\beta=0.10$, $10^{-6}$, which is why they no longer match. The run
 used the full 5\,h wall-clock cap (18{,}014\,s) and completed 39{,}478 GRPO steps.
 
-Accuracy is measured on the full 1{,}319-question Kaggle GSM8K test split. Greedy
+Accuracy is measured on the full 1{,}319-question
+\href{https://www.kaggle.com/datasets/thedevastator/grade-school-math-8k-q-a}{Kaggle
+GSM8K} test split. Greedy
 decoding is deterministic, so the accuracy does not depend on the generation seed
 (fixed at 33). The reported 95\% intervals are 10{,}000-sample bootstraps over the
-eval prompts at a fixed resampling seed of 0. The base \texttt{gemma-3-1b-it} scores
+eval prompts at a fixed resampling seed of 0. The base
+\href{https://huggingface.co/google/gemma-3-1b-it}{\texttt{gemma-3-1b-it}} scores
 \textbf{47.61\%} [45.0--50.3] but almost never uses the answer template (format
 4.5\%). The finetuned model does not improve on this: its
 best checkpoint (step 512) reaches 42.46\% [39.7--45.1] and its final checkpoint
 0.0\%, so GRPO here buys format adherence (4.5\% $\to$ 86\%) rather than accuracy,
 the two intervals overlapping only at 45.0--45.1.
 
-Figure~\ref{fig:i1} plots the baseline's training reward and reference KL, which
-stay productive only to about step 540 and then flatten. I read the collapse as a
-degenerate-group failure. After a brief instability, with the train KL spiking to
-around 5.3, the completions collapse to empty, and since identical empty outputs all
+Figure~\ref{fig:i1} plots the baseline's completion length and reference KL, both
+active only to about step 540. I read the collapse that follows as a
+degenerate-group failure. After a brief instability, with the reference KL spiking to
+around 5.3, the completions collapse to empty (fully by step 800), and since identical
+empty outputs all
 earn the same penalty the within-group reward standard deviation falls to zero. The
 advantage $(r_i-\bar r)/\sigma_r$ is then zero and the gradient vanishes, freezing
 the policy for the remaining $\sim$38{,}700 steps. The KL reads $\sim$0 over this
@@ -39,10 +43,11 @@ best-checkpoint saving are adaptations to the TPU budget, not bug fixes.
 
 \begin{figure}[ht]
   \centering
-  \includegraphics[width=0.6\linewidth]{baseline_reward_kl}
-  \caption{Baseline (5\,h run, commit \texttt{dbf7f93}): train mean reward (left)
-  and reference KL (right) vs GRPO step, zoomed to step 3{,}500. Productive to
-  $\sim$step 540, then reward flatlines at the empty-output penalty and KL falls to
-  $\sim$0 as completions collapse; flat thereafter to step 39{,}478.}
+  \includegraphics[width=0.6\linewidth]{baseline_len_kl}
+  \caption{Baseline (5\,h run, commit \texttt{dbf7f93}): mean completion length
+  (left) and reference KL (right) vs GRPO step, zoomed to step 2{,}000. The
+  completions collapse to empty (length $\to0$) by $\sim$step 800; the reference KL
+  spikes to $\sim$5.3 then reads $\sim$0 as an artefact of the empty completions, not
+  a return to $\pi_{\text{ref}}$. Flat thereafter to step 39{,}478.}
   \label{fig:i1}
 \end{figure}

@@ -70,3 +70,23 @@ fig.tight_layout()
 fig.savefig(f"{OUT}/i3_curves.pdf")
 fig.savefig(f"{OUT}/i3_curves.png", dpi=120)
 print(f"wrote {OUT}/i3_curves.pdf (+png)")
+
+# KL-only variant (I.3): reference KL for every run, the cross-run stability/blow-up
+# signal. Eval reward is dropped (legacy vs revised reward functions are not
+# comparable); the completion-length collapse is shown in the baseline figure.
+fig2, bx_k = plt.subplots(figsize=(6.6, 3.6))
+for run, label, colour in RUNS:
+    xk, yk = series(run, "actor/eval/kl")
+    if xk:
+        bx_k.plot(xk, yk, color=colour, lw=1.3, label=label)
+bx_k.set_ylabel(r"$\mathrm{KL}(\pi_\theta \,\|\, \pi_{\mathrm{ref}})$")
+bx_k.set_xlabel("GRPO step")
+bx_k.set_title(r"reference KL: stability and the $\mu{=}2$ blow-up")
+bx_k.legend(fontsize=8, ncol=2, loc="upper left")
+bx_k.set_xlim(0, 15500)
+bx_k.set_yscale("symlog", linthresh=0.5)
+bx_k.grid(alpha=0.3)
+fig2.tight_layout()
+fig2.savefig(f"{OUT}/i3_kl.pdf")
+fig2.savefig(f"{OUT}/i3_kl.png", dpi=130)
+print(f"wrote {OUT}/i3_kl.pdf (+png)")

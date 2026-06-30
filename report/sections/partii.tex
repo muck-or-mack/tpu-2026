@@ -2,8 +2,10 @@
 
 \qhead{II.1}{Workflow}{12 marks}
 
-Figure~\ref{fig:partii} is the compiled adaptive-planning graph, and I read it as a
-compact closed loop wrapped around two existing modules. It consumes a \texttt{Plan}
+Figure~\ref{fig:partii} shows the adaptive-planning system in three tiers: the
+\texttt{planning} loop that builds the \texttt{Plan}, the adaptive loop itself, and the
+per-step execution it dispatches to. I read the middle tier as a compact closed loop
+wrapped around two existing modules. It consumes a \texttt{Plan}
 built by the separate \texttt{planning} module and executes it one step at a time,
 rewriting only the steps that have not yet run, and only when a result warrants it.
 Four nodes drive the loop. \texttt{execute\_step} is \texttt{deep\_research}'s
@@ -72,20 +74,27 @@ the single default model. The review is also only a single model call, where Lec
 recommends the review step itself be a propose-critique loop, so the design
 under-implements its own stated pattern.
 
-Three further weaknesses follow from the code, and the first struck me most. Nothing
-bounds the number of replan cycles, because \texttt{maximum\_number\_of\_steps\_in\_plan}
-caps only a single plan's length (II.1), not how many times the tail may be rewritten, so
-a run that keeps succeeding can adapt without limit. What makes this an oversight rather
-than a deliberate choice is that the surrounding code bounds its other two loops
-carefully, the initial planner by \texttt{num\_rounds} and each step's retries by
-\texttt{max\_n\_attempts}, so the one loop the modification actually adds is also the only
-unbounded one. Robustness is the second gap, since neither model call is wrapped in error
-handling and \texttt{merge\_plan} never checks that the new tail is non-empty or genuinely
-different, so a single malformed structured output crashes the whole graph. The third is
-an asymmetry of context, because the replanner is handed the entire
-\texttt{step\_summaries} history whilst the reviewer that triggered it saw only the last
-step, so the decision to adapt and the rewrite that acts on it are taken from different,
-and steadily growing, views of the run.
+Four further weaknesses follow from the code. The first two are telling because the
+modules the adaptive layer wraps bound their loops and guard their failures, whilst the
+layer the modification adds does neither. Nothing bounds the replan cycles:
+\texttt{maximum\_number\_of\_steps\_in\_plan} caps a single plan's length (II.1), not how
+many times the tail is rewritten, so a run that keeps succeeding adapts without limit,
+where the initial planner is bounded by \texttt{num\_rounds} and each step's retries by
+\texttt{max\_n\_attempts}. And nothing guards them: the \texttt{self\_debug} subgraph each
+step runs through has two gates, a bounded retry budget and an escalation escape-hatch,
+whereas the adaptive layer wraps neither model call in error handling and
+\texttt{merge\_plan} never checks the new tail is non-empty or genuinely different, so one
+malformed output crashes the whole graph, and because only \texttt{execute\_step}
+checkpoints, a crash between \texttt{replan\_tail} and \texttt{merge\_plan} leaves the plan
+and \texttt{step\_index} inconsistent with the last checkpoint.
+
+The last two are narrower. The replanner is handed the entire \texttt{step\_summaries}
+history whilst the reviewer
+that triggered it saw only the last step, so the decision to adapt and the rewrite that
+acts on it are taken from different, and steadily growing, views of the run; and
+\texttt{adaptive\_history} records only \texttt{after\_step} and the recommendation
+strings, never which steps were dropped or their replacements, so no diff of what the run
+changed survives.
 
 \qhead{II.3}{Improvements}{9 marks}
 
@@ -116,20 +125,27 @@ adaptation genuinely needed late in a run. Robustness needs two cheap guards, wr
 each model call in error handling and validating in \texttt{merge\_plan} that the new
 tail is non-empty and differs from the old one, falling back to the existing tail
 otherwise, which turns a crash into a recoverable event at the price of defining a
-sensible degraded mode. Finally, I would bound the growing replan prompt with a recent
+sensible degraded mode; the same \texttt{merge\_plan} could log the steps each revision
+drops and adds, making adaptations auditable at almost no cost. Finally, I would bound the
+growing replan prompt with a recent
 window of \texttt{step\_summaries} plus a running summary, shared by the reviewer and
 replanner so the decision and the rewrite stay coherent, accepting some loss of
 long-range detail. None of these changes touches the reused \texttt{execute\_step}, so
 each can be added to the adaptive layer on its own.
 
-\begin{figure}[ht]
+\begin{figure}[p]
   \centering
-  \includegraphics[width=0.95\linewidth]{partii_diagram}
-  \caption{II.1: the adaptive-planning graph (frozen branch d7d0592). Four nodes
-  (execute\_step, adaptive\_review, replan\_tail, merge\_plan) and two conditional
-  routers (route\_after\_review, route\_after\_merge); the adaptive branch
-  (adaptive\_review $\to$ replan\_tail $\to$ merge\_plan) rewrites only the
-  not-yet-executed tail and splices it onto the fixed completed prefix.}
+  \includegraphics[width=\linewidth,height=0.83\textheight,keepaspectratio]{partii_diagram}
+  \caption{II.1: the adaptive-planning system (frozen branch d7d0592), in three tiers.
+  Top: the \texttt{planning} module builds the \texttt{Plan} through a bounded
+  propose-critique loop. Centre, \texttt{adaptive\_planning} itself: the adaptive loop
+  executes the plan one step at a time, \texttt{route\_after\_review} rewriting only the
+  not-yet-run tail
+  when \texttt{adaptive\_review} flags \texttt{needs\_adaptation} and \texttt{merge\_plan}
+  splicing it onto the fixed completed prefix. Bottom: each \texttt{execute\_step} expands
+  into the \texttt{self\_debug} or \texttt{researcher} subgraph, whose two gates and
+  bounded retry loop return a structured outcome. Router branches are numbered by check
+  order; the legend gives the node roles.}
   \label{fig:partii}
 \end{figure}
 
